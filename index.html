@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Msarikie Asili Pro</title>
+    <!-- Tailwind CSS v4 CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Firebase SDKs (Compat Version) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans antialiased">
+
+    <!-- ========================================== -->
+    <!-- 1. SEHEMU YA LOGIN & REGISTRATION -->
+    <!-- ========================================== -->
+    <div id="authSection" class="min-h-screen flex items-center justify-center px-4 py-12">
+        <div class="max-w-md w-full bg-white p-8 rounded-2xl shadow-xl border border-gray-100">
+            <div class="text-center mb-8">
+                <h2 class="text-3xl font-extrabold text-blue-950">Msarikie Asili</h2>
+                <p class="text-sm text-gray-500 mt-1">Mfumo wa Viongozi na Wanachama</p>
+            </div>
+
+            <!-- FOMU YA LOGIN -->
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-600 mb-1">Barua Pepe (Email)</label>
+                    <input type="email" id="loginEmail" required class="w-full p-3 border border-gray-300 rounded-xl outline-none" placeholder="mfano@gmail.com">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-600 mb-1">Nenosiri (Password)</label>
+                    <input type="password" id="loginPassword" required class="w-full p-3 border border-gray-300 rounded-xl outline-none" placeholder="••••••••">
+                </div>
+                <button type="submit" class="w-full bg-blue-900 text-white p-3 rounded-xl font-bold hover:bg-blue-950 transition shadow-lg">Ingia Mfumoni</button>
+                <p class="text-center text-sm text-gray-600 mt-4">Hujasajiliwa? <button type="button" onclick="toggleAuthForm(true)" class="text-blue-700 font-bold hover:underline">Unda Akaunti Hapa</button></p>
+            </form>
+
+            <!-- FOMU YA USAJILI -->
+            <form id="registerForm" class="space-y-4 hidden">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-600 mb-1">Jina Kamili</label>
+                    <input type="text" id="regName" required class="w-full p-3 border border-gray-300 rounded-xl outline-none" placeholder="Mwanachama au Kiongozi">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-600 mb-1">Barua Pepe (Email)</label>
+                    <input type="email" id="regEmail" required class="w-full p-3 border border-gray-300 rounded-xl outline-none" placeholder="yohana@gmail.com">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-gray-600 mb-1">Nenosiri (Password)</label>
+                    <input type="password" id="regPassword" required class="w-full p-3 border border-gray-300 rounded-xl outline-none" placeholder="Kima cha herufi 6">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-blue-900 mb-1">PIN ya Usajili (Siri ya Cheo)</label>
+                    <input type="text" id="regPin" class="w-full p-3 border border-blue-300 bg-blue-50 rounded-xl outline-none" placeholder="Ingiza MWK1122, KTB3344, au MHZ5566">
+                </div>
+                <button type="submit" class="w-full bg-green-700 text-white p-3 rounded-xl font-bold hover:bg-green-800 transition shadow-lg">Kamilisha Usajili</button>
+                <p class="text-center text-sm text-gray-600 mt-4">Tayari una akaunti? <button type="button" onclick="toggleAuthForm(false)" class="text-blue-700 font-bold hover:underline">Ingia Hapa</button></p>
+            </form>
+            <p id="authError" class="text-red-600 text-xs text-center font-semibold mt-4 hidden"></p>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 2. SEHEMU KUU YA MFUMO (MAIN APP) -->
+    <!-- ========================================== -->
+    <div id="appSection" class="hidden min-h-screen flex flex-col">
+        <header class="bg-blue-950 text-white px-6 py-4 flex justify-between items-center shadow-xl sticky top-0 z-50">
+            <div>
+                <h1 class="text-xl font-black tracking-wider m-0">MSARIKIE ASILI PRO</h1>
+                <span id="userRoleBadge" class="text-[10px] bg-blue-800 text-blue-100 px-2.5 py-0.5 rounded-md font-bold mt-1 inline-block uppercase"></span>
+            </div>
+            <button id="logoutBtn" class="text-xs bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl font-bold transition">Toka Nje</button>
+        </header>
+
+        <!-- AREA YA MATANGAZO YA UKUTANI (WALL BROADCASTS) -->
+        <div class="max-w-6xl w-full mx-auto px-4 mt-4 space-y-3">
+            <div id="emergencyAlertBox" class="hidden bg-red-600 text-white p-4 rounded-xl shadow-md animate-pulse flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <span class="text-2xl"></span>
+                    <div>
+                        <h5 class="font-black uppercase text-xs tracking-wider text-red-100">TANGAZO LA DHARURA KUU</h5>
+                        <p id="emergencyAlertText" class="text-sm font-bold mt-0.5"></p>
+                    </div>
+                </div>
+            </div>
+            <div id="normalAlertBox" class="hidden bg-blue-50 border-l-4 border-blue-900 text-blue-950 p-4 rounded-r-xl shadow-sm flex items-center gap-3">
+                <span class="text-xl"></span>
+                <div>
+                    <h5 class="font-bold text-xs uppercase tracking-wider text-blue-800">Tangazo la Kawaida</h5>
+                    <p id="normalAlertText" class="text-sm mt-0.5"></p>
+                </div>
+            </div>
+        </div>
+
+        <main class="flex-1 p-4 md:p-6 max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- UPANDE WA KUSHOTO: DASHBOARD ZA VIONGOZI NA MATUMIZI -->
+            <div class="lg:col-span-2 space-y-6">
+
+                <!-- ========================================== -->
+                <!-- A. DASHBODI YA MWENYEKITI -->
+                <!-- ========================================== -->
+                <div id="mwenyekitiDashboard" class="hidden bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-6">
+                    <h3 class="text-lg font-black text-blue-950 border-b pb-2">Panel ya Utawala: Mwenyekiti</h3>
+                    
+                    <!-- Udhibiti wa Vikao -->
+                    <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                        <h4 class="text-xs font-bold uppercase text-gray-600 mb-2">Ruhusa ya Kikao cha Video Kuanza</h4>
+                        <div class="flex gap-2">
+                            <button onclick="setMeetingStatus(true)" class="flex-1 bg-green-700 text-white py-2 rounded-lg font-bold text-xs hover:bg-green-800">Anzisha & Ruhusu Kikao</button>
+                            <button onclick="setMeetingStatus(false)" class="flex-1 bg-red-700 text-white py-2 rounded-lg font-bold text-xs hover:bg-red-800">Funga Kikao Sasa</button>
+                        </div>
+                        <p class="text-[11px] text-gray-500 mt-2">Hali ya sasa ya kikao: <span id="chairmanMeetingStatus" class="font-bold text-red-600">Imefungwa</span></p>
+                    </div>
+
+                    <!-- Kuunda Kategoria au Ukurasa Mpya -->
+                    <div class="bg-purple-50 p-4 rounded-xl border border-purple-200 space-y-2">
+                        <h4 class="text-xs font-bold text-purple-900 uppercase">Tengeneza Kategoria / Ukurasa Mpya wa App</h4>
+                        <div class="flex gap-2">
+                            <input type="text" id="newCategoryName" placeholder="Mfano: Mfuko wa Elimu, Kamati ya Harusi..." class="flex-1 p-2 border rounded-lg text-xs bg-white outline-none">
+                            <button onclick="createNewCategory()" class="bg-purple-800 text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-purple-900">Unda Ukurasa</button>
+                        </div>
+                    </div>
+
+                    <!-- Sehemu ya Kutengeneza Matangazo Mawili -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="p-4 bg-blue-50/50 rounded-xl border border-blue-100 space-y-2">
+                            <h4 class="text-xs font-bold text-blue-900 uppercase">Tuma Tangazo la Kawaida</h4>
+                            <input type="text" id="newNormalNotice" placeholder="Mada ya kikao cha leo..." class="w-full p-2.5 border rounded-lg text-xs bg-white">
+                            <button onclick="postNotice('normal')" class="w-full bg-blue-900 text-white py-2 rounded-lg text-xs font-bold">Tuma</button>
+                        </div>
+                        <div class="p-4 bg-red-50 rounded-xl border border-red-100 space-y-2">
+                            <h4 class="text-xs font-bold text-red-900 uppercase">Tangazo la Dharura (Nyekundu)</h4>
+                            <input type="text" id="newEmergencyNotice" placeholder="Kuna dharura ya haraka..." class="w-full p-2.5 border rounded-lg text-xs bg-white">
+                            <button onclick="postNotice('emergency')" class="w-full bg-red-600 text-white py-2 rounded-lg text-xs font-bold">Tuma Dharura</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ========================================== -->
+                <!-- B. DASHBODI YA KATIBU -->
+                <!-- ========================================== -->
+                <div id="katibuDashboard" class="hidden bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+                    <h3 class="text-lg font-black text-blue-950 border-b pb-2">Panel ya Utawala: Katibu</h3>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Weka Link ya Kikao cha Video (Google Meet / Zoom)</label>
+                        <div class="flex gap-2">
+                            <input type="url" id="meetingLink" placeholder="https://meet.google.com/abc-defg-hij" class="flex-1 p-2.5 border rounded-xl text-xs outline-none">
+                            <button onclick="saveMeetingLink()" class="bg-blue-900 text-white px-4 rounded-xl text-xs font-bold">Hifadhi Link</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Andika Muhtasari wa Kikao</label>
+                        <textarea id="meetingMinutes" rows="3" placeholder="Andika maazimio makuu..." class="w-full p-2.5 border rounded-xl text-xs outline-none"></textarea>
+                        <button onclick="saveMinutes()" class="mt-2 w-full bg-green-700 text-white py-2.5 rounded-xl text-xs font-bold">Sajili Muhtasari</button>
+                    </div>
+                </div>
+
+                <!-- ========================================== -->
+                <!-- C. DASHBODI YA MHAZINI (FINANCE PRO) -->
+                <!-- ========================================== -->
+                <div id="mhaziniDashboard" class="hidden bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-6">
+                    <div class="flex justify-between items-center border-b pb-2">
+                        <h3 class="text-lg font-black text-blue-950">Usimamizi wa Fedha: Mhazini</h3>
+                        <button onclick="clearAllPayments()" class="text-[10px] bg-red-100 text-red-700 border border-red-200 px-2 py-1 rounded font-bold hover:bg-red-200">Safisha Database</button>
+                    </div>
+
+                    <!-- Hali ya Makusanyo -->
+                    <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-200 flex justify-between items-center">
+                        <div>
+                            <p class="text-xs font-bold uppercase text-emerald-800">Mfuko Mkuu wa Familia</p>
+                            <h2 class="text-2xl font-black text-emerald-950 mt-1">TSH <span id="treasurerTotalCash">0</span></h2>
+                        </div>
+                        <span class="text-3xl"></span>
+                    </div>
+
+                    <div>
+                        <p class="text-xs font-bold text-orange-600 uppercase mb-2">Miamala Inayosubiri Uhakiki Wako:</p>
+                        <div id="pendingPaymentsList" class="space-y-2">
+                            <!-- Inajazwa na Firebase -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ========================================== -->
+                <!-- D. DASHBODI YA MWANACHAMA / SEHEMU ZA PAMOJA -->
+                <!-- ========================================== -->
+                <div id="mwanachamaDashboard" class="hidden space-y-4">
+                    <!-- Kikao cha Online -->
+                    <div class="bg-gradient-to-r from-blue-900 to-blue-950 text-white p-5 rounded-2xl shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <div>
+                            <h4 class="text-base font-black">Mkutano wa Video wa Familia</h4>
+                            <p class="text-xs text-blue-200 mt-0.5">Utaweza kujiunga na kikao cha video cha moja kwa moja pale tu Mwenyekiti atakapofungua mkutano rasmi.</p>
+                        </div>
+                        <button id="memberMeetingBtn" disabled class="bg-gray-500 text-white text-xs px-5 py-3 rounded-xl font-bold opacity-50 cursor-not-allowed transition block text-center w-full md:w-auto">Kikao Hakijaruhusiwa</button>
+                    </div>
+
+                    <!-- SEHEMU YA SHIDA KUBWA (SOS) -->
+                    <div class="bg-amber-50 border border-amber-200 p-5 rounded-2xl space-y-3">
+                        <h4 class="text-sm font-black text-amber-900 flex items-center gap-1"> Una Shida Kubwa au Dharura Binafsi?</h4>
+                        <p class="text-xs text-amber-800">Ukiandika na kutuma hapa, ujumbe huu utamfikia Mwenyekiti, Katibu na Mhazini haraka sana kwenye panel zao ili kupata msaada.</p>
+                        <div class="space-y-2">
+                            <textarea id="sosMessage" rows="2" placeholder="Andika maelezo mafupi ya shida yako hapa..." class="w-full p-2.5 border border-amber-300 rounded-xl text-xs bg-white outline-none"></textarea>
+                            <button onclick="sendSosToLeaders()" class="bg-amber-700 hover:bg-amber-800 text-white text-xs px-4 py-2 rounded-xl font-bold transition shadow-sm">Ripoti Shida kwa Viongozi</button>
+                        </div>
+                    </div>
+
+                    <!-- Fomu ya Malipo -->
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+                        <h4 class="text-xs font-bold text-gray-700 uppercase">Tuma Muamala wa Michango (M-Pesa/M-Koba)</h4>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="number" id="paymentAmount" placeholder="Kiasi (Mfano: 20000)" class="p-3 border rounded-xl text-xs outline-none">
+                            <input type="text" id="paymentRef" placeholder="Namba ya muamala (Ref)" class="p-3 border rounded-xl text-xs uppercase outline-none">
+                        </div>
+                        <button onclick="submitPaymentReceipt()" class="w-full bg-green-700 text-white py-2.5 rounded-xl text-xs font-bold">Tuma Taarifa kwa Mhazini</button>
+                    </div>
+                </div>
+
+                <!-- SEHEMU YA KATEGORIA / KURASA MPYA ZILIZOUNDWA NA VIONGOZI -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-3">
+                    <h3 class="text-xs font-black text-purple-950 uppercase tracking-wider">Kurasa na Vipengele vya Mipango ya Ukoo</h3>
+                    <div id="dynamicCategoriesContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Kurasa zilizoundwa upya zitatokea hapa -->
+                    </div>
+                </div>
+
+                <!-- SEHEMU YA KUONA SHIDA ZILIZOTUMWA (VIONGOZI TU) -->
+                <div id="leadersSosViewBox" class="hidden bg-white p-6 rounded-2xl shadow-sm border border-amber-200 space-y-3">
+                    <h3 class="text-sm font-black text-amber-950 uppercase tracking-wide"> Shida za Wanachama Zilizoripotiwa</h3>
+                    <div id="sosContainerList" class="space-y-2"></div>
+                </div>
+
+            </div>
+
+            <!-- UPANDE WA KULIA: CHAT YA FAMILIA & PROFILE -->
+            <div class="space-y-6">
+                
+                <!-- PROFILE YA MTUMIAJI -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 text-center space-y-3">
+                    <h3 class="text-xs font-black text-gray-400 uppercase tracking-wider text-left">Profile Yangu</h3>
+                    <div class="relative w-24 h-24 mx-auto">
+                        <img id="profileDisplayImg" src="https://cdn-icons-png.flaticon.com/512/149/149071.png" class="w-full h-full object-cover rounded-full border-2 border-blue-900 p-0.5">
+                        <label class="absolute bottom-0 right-0 bg-blue-950 text-white text-[10px] p-1 px-1.5 rounded-full cursor-pointer hover:bg-blue-900">
+                            
+                            <input type="file" id="profileImgInput" accept="image/*" class="hidden" onchange="localUploadImage(this)">
+                        </label>
+                    </div>
+                    <div>
+                        <h4 id="profileNameDisplay" class="font-black text-blue-950 text-base">...</h4>
+                        <p id="profileEmailDisplay" class="text-xs text-gray-500"></p>
+                    </div>
+                </div>
+
+                <!-- LIKUNDI LA CHAT (FAMILY GROUP CHAT) -->
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col h-[400px]">
+                    <div class="bg-blue-950 text-white p-3.5 rounded-t-2xl font-bold text-xs uppercase tracking-wide flex justify-between items-center">
+                        <span> Chat Group la Familia</span>
+                        <span class="bg-green-600 text-[9px] px-1.5 py-0.5 rounded font-mono animate-pulse">LIVE</span>
+                    </div>
+                    <div id="chatMessagesContainer" class="flex-1 p-3 overflow-y-auto space-y-2 text-xs bg-gray-50"></div>
+                    <form id="chatForm" class="p-2 border-t border-gray-100 flex gap-2 bg-white rounded-b-2xl">
+                        <input type="text" id="chatInput" placeholder="Andika ujumbe wako..." required class="flex-1 p-2.5 border rounded-xl text-xs outline-none">
+                        <button type="submit" class="bg-blue-900 text-white px-4 rounded-xl font-bold text-xs hover:bg-blue-950">Tuma</button>
+                    </form>
+                </div>
+
+                <!-- USALAMA: BADILISHA PIN -->
+                <div class="bg-white p-4 rounded-2xl border border-red-50 text-xs space-y-2">
+                    <h4 class="font-bold text-red-900 uppercase">Badilisha PIN yako</h4>
+                    <div class="flex gap-1">
+                        <input type="text" id="newSystemPin" placeholder="PIN Mpya" class="flex-1 p-2 border rounded-lg text-xs">
+                        <button onclick="triggerPinChange()" class="bg-red-900 text-white px-3 rounded-lg font-bold">Sasisha</button>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 3. JAVASCRIPT LOGIC NA FIREBASE OPERATION -->
+    <!-- ========================================== -->
+    <script>
+        // --- CONFIG YAKO HALISI ILIYOSAFISHWA ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyDAPa8FmzPxB0s3KFaitVb0HLINy29Ummw",
+            authDomain: "familia-ya-msarikie.firebaseapp.com",
+            projectId: "familia-ya-msarikie",
+            storageBucket: "familia-ya-msarikie.firebasestorage.app",
+            messagingSenderId: "81432971168",
+            appId: "1:81432971168:web:a11339a12e4652714306c5"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        const DEFAULT_PIN_MWENYEKITI = "MWK1122";
+        const DEFAULT_PIN_KATIBU = "KTB3344";
+        const DEFAULT_PIN_MHAZINI = "MHZ5566";
+
+        let loggedInUserRole = "";
+        let loggedInUserId = "";
+        let loggedInUserName = "";
+
+        function toggleAuthForm(showRegister) {
+            document.getElementById('loginForm').classList.toggle('hidden', showRegister);
+            document.getElementById('registerForm').classList.toggle('hidden', !showRegister);
+        }
+
+        // --- USAJILI (SIGN UP) ---
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('regName').value;
+            const email = document.getElementById('regEmail').value;
+            const password = document.getElementById('regPassword').value;
+            const inputPin = document.getElementById('regPin').value.trim();
+            const errorElement = document.getElementById('authError');
+
+            let assignedRole = "mwanachama";
+
+            try {
+                if (inputPin !== "") {
+                    const pinSnapshot = await db.collection('system_pins').get();
+                    let currentSystemPins = {};
+                    pinSnapshot.forEach(doc => { currentSystemPins[doc.id] = doc.data().pin_value; });
+
+                    const activePinMwenyekiti = currentSystemPins['mwenyekiti'] || DEFAULT_PIN_MWENYEKITI;
+                    const activePinKatibu = currentSystemPins['katibu'] || DEFAULT_PIN_KATIBU;
+                    const activePinMhazini = currentSystemPins['mhazini'] || DEFAULT_PIN_MHAZINI;
+
+                    if (inputPin === activePinMwenyekiti) assignedRole = "mwenyekiti";
+                    else if (inputPin === activePinKatibu) assignedRole = "katibu";
+                    else if (inputPin === activePinMhazini) assignedRole = "mhazini";
+                }
+
+                const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+                const uid = userCredential.user.uid;
+
+                await db.collection('users').doc(uid).set({
+                    uid: uid,
+                    name: name,
+                    email: email,
+                    role: assignedRole,
+                    photoUrl: "https://cdn-icons-png.flaticon.com/512/149/149071.png",
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+
+                alert(`Akaunti imeundwa kama (${assignedRole})!`);
+                checkUserRoleAndRedirect(uid);
+            } catch (err) {
+                errorElement.textContent = err.message;
+                errorElement.classList.remove('hidden');
+            }
+        });
+
+        // --- KUINGIA (LOG IN) ---
+        document.getElementById('loginForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            const errorElement = document.getElementById('authError');
+
+            auth.signInWithEmailAndPassword(email, password)
+                .then((userCredential) => { checkUserRoleAndRedirect(userCredential.user.uid); })
+                .catch(() => {
+                    errorElement.textContent = "Email au Password si sahihi!";
+                    errorElement.classList.remove('hidden');
+                });
+        });
+
+        // --- DIRECT & REALTIME INTEGRATION ---
+        function checkUserRoleAndRedirect(uid) {
+            db.collection('users').doc(uid).get().then((doc) => {
+                if (doc.exists) {
+                    const userData = doc.data();
+                    loggedInUserRole = userData.role;
+                    loggedInUserId = uid;
+                    loggedInUserName = userData.name;
+
+                    document.getElementById('authSection').classList.add('hidden');
+                    document.getElementById('appSection').classList.remove('hidden');
+                    document.getElementById('userRoleBadge').textContent = "Cheo: " + loggedInUserRole;
+                    
+                    document.getElementById('profileNameDisplay').textContent = userData.name;
+                    document.getElementById('profileEmailDisplay').textContent = userData.email;
+                    if(userData.photoUrl) document.getElementById('profileDisplayImg').src = userData.photoUrl;
+
+                    // Funga kwanza zote
+                    document.getElementById('mwenyekitiDashboard').classList.add('hidden');
+                    document.getElementById('katibuDashboard').classList.add('hidden');
+                    document.getElementById('mhaziniDashboard').classList.add('hidden');
+                    document.getElementById('mwanachamaDashboard').classList.add('hidden');
+                    document.getElementById('leadersSosViewBox').classList.add('hidden');
+
+                    // Fungua kulingana na cheo
+                    if (loggedInUserRole === 'mwenyekiti') {
+                        document.getElementById('mwenyekitiDashboard').classList.remove('hidden');
+                        document.getElementById('leadersSosViewBox').classList.remove('hidden');
+                    } else if (loggedInUserRole === 'katibu') {
+                        document.getElementById('katibuDashboard').classList.remove('hidden');
+                        document.getElementById('leadersSosViewBox').classList.remove('hidden');
+                    } else if (loggedInUserRole === 'mhazini') {
+                        document.getElementById('mhaziniDashboard').classList.remove('hidden');
+                        document.getElementById('leadersSosViewBox').classList.remove('hidden');
+                        loadPendingPaymentsForTreasurer();
+                    } 
+                    
+                    // Kila mtu (pamoja na viongozi) anaona pia upande wa matumizi ya mwanachama
+                    document.getElementById('mwanachamaDashboard').classList.remove('hidden');
+
+                    // Washa Realtime Feeds
+                    listenToNotices();
+                    listenToMeetingStatus();
+                    listenToChat();
+                    listenToCategories();
+                    if(loggedInUserRole !== 'mwanachama') listenToSosForLeaders();
+                }
+            });
+        }
+
+        // --- PROFILE IMAGE ---
+        function localUploadImage(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64Img = e.target.result;
+                    document.getElementById('profileDisplayImg').src = base64Img;
+                    db.collection('users').doc(loggedInUserId).update({ photoUrl: base64Img });
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        // --- UDHIBITI WA VIKAO (CHAIRMAN + MEMBER LIVE INTERACTION) ---
+        function setMeetingStatus(isOpen) {
+            db.collection('meetings').doc('control').set({
+                status: isOpen ? 'wazi' : 'imefungwa',
+                updatedBy: loggedInUserName
+            }).then(() => {
+                alert(isOpen ? "Kikao cha video kimefunguliwa!" : "Kikao kimefungwa!");
+            });
+        }
+
+        function listenToMeetingStatus() {
+            db.collection('meetings').doc('control').onSnapshot(doc => {
+                const memberBtn = document.getElementById('memberMeetingBtn');
+                const chairStatusText = document.getElementById('chairmanMeetingStatus');
+                
+                let currentStatus = "imefungwa";
+                if(doc.exists) currentStatus = doc.data().status;
+
+                if(chairStatusText) {
+                    chairStatusText.textContent = currentStatus.toUpperCase();
+                    chairStatusText.className = currentStatus === 'wazi' ? "font-bold text-green-600" : "font-bold text-red-600";
+                }
+
+                if(currentStatus === 'wazi') {
+                    db.collection('meetings').doc('current_meeting').get().then(meetDoc => {
+                        if(meetDoc.exists && meetDoc.data().url) {
+                            memberBtn.disabled = false;
+                            memberBtn.className = "bg-green-700 hover:bg-green-800 text-white text-xs px-5 py-3 rounded-xl font-bold transition block text-center w-full md:w-auto shadow-md animate-bounce";
+                            memberBtn.textContent = " Ingia Kwenye Video Chat";
+                            memberBtn.onclick = () => { window.open(meetDoc.data().url, '_blank'); };
+                        }
+                    });
+                } else {
+                    memberBtn.disabled = true;
+                    memberBtn.className = "bg-gray-500 text-white text-xs px-5 py-3 rounded-xl font-bold opacity-50 cursor-not-allowed block text-center w-full md:w-auto";
+                    memberBtn.textContent = "Kikao Hakijaruhusiwa";
+                    memberBtn.onclick = null;
+                }
+            });
+        }
+
+        // --- KUUNDA KATEGORIA NYINGINE/KURASA MPYA ---
+        function createNewCategory() {
+            const catName = document.getElementById('newCategoryName').value.trim();
+            if(!catName) return alert("Andika jina la ukurasa/kategoria unayotaka kuunda!");
+
+            db.collection('categories').add({
+                name: catName,
+                createdBy: loggedInUserName,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            }).then(() => {
+                alert("Ukurasa mpya wa '" + catName + "' umeundwa na kusambazwa!");
+                document.getElementById('newCategoryName').value = '';
+            });
+        }
+
+        function listenToCategories() {
+            db.collection('categories').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
+                const container = document.getElementById('dynamicCategoriesContainer');
+                container.innerHTML = '';
+                if(snapshot.empty) {
+                    container.innerHTML = '<p class="text-xs text-gray-400 col-span-2">Hakuna kurasa za ziada zilizoundwa bado.</p>';
+                    return;
+                }
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    container.innerHTML += `
+                        <div class="p-3 bg-purple-50 border border-purple-200 rounded-xl flex justify-between items-center">
+                            <div>
+                                <h5 class="font-bold text-purple-950 text-xs">${data.name}</h5>
+                                <p class="text-[9px] text-purple-700 mt-0.5">Iliundwa na: ${data.createdBy}</p>
+                            </div>
+                            <button onclick="alert('Ukurasa wa ${data.name} unafunguka...')" class="bg-purple-800 text-white text-[10px] px-2.5 py-1 rounded-lg font-bold">Fungua</button>
+                        </div>
+                    `;
+                });
+            });
+        }
+
+        // --- MATANGAZO (NOTICES) ---
+        function postNotice(type) {
+            const inputId = type === 'normal' ? 'newNormalNotice' : 'newEmergencyNotice';
+            const text = document.getElementById(inputId).value.trim();
+            if(!text) return alert("Andika ujumbe kwanza!");
+
+            db.collection('notices').doc(type).set({
+                message: text,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            }).then(() => {
+                alert("Tangazo limesambazwa!");
+                document.getElementById(inputId).value = '';
+            });
+        }
+        function listenToNotices() {
+            db.collection('notices').doc('normal').onSnapshot(doc => {
+                const box = document.getElementById('normalAlertBox');
+                if(doc.exists && doc.data().message) {
+                    box.classList.remove('hidden');
+                    document.getElementById('normalAlertText').textContent = doc.data().message;
+                }
+            });
+            db.collection('notices').doc('emergency').onSnapshot(doc => {
+                const box = document.getElementById('emergencyAlertBox');
+                if(doc.exists && doc.data().message) {
+                    box.classList.remove('hidden');
+                    document.getElementById('emergencyAlertText').textContent = doc.data().message;
+                }
+            });
+        }
+
+        // --- SHIDA KUBWA (SOS SYSTEM) ---
+        function sendSosToLeaders() {
+            const msg = document.getElementById('sosMessage').value.trim();
+            if(!msg) return alert("Tafadhali andika maelezo ya shida yako!");
+
+            db.collection('sos_signals').add({
+                senderName: loggedInUserName,
+                message: msg,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            }).then(() => {
+                alert("Shida yako imetumwa kwa viongozi wote.");
+                document.getElementById('sosMessage').value = '';
+            });
+        }
+        function listenToSosForLeaders() {
+            db.collection('sos_signals').orderBy('createdAt', 'desc').onSnapshot(snapshot => {
+                const container = document.getElementById('sosContainerList');
+                container.innerHTML = '';
+                if(snapshot.empty) {
+                    container.innerHTML = '<p class="text-xs text-gray-400">Hakuna mwanachama aliyeripoti shida.</p>';
+                    return;
+                }
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    container.innerHTML += `
+                        <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                            <p class="font-bold text-amber-950 text-xs">${data.senderName}:</p>
+                            <p class="text-xs text-gray-700 mt-0.5">${data.message}</p>
+                        </div>`;
+                });
+            });
+        }
+
+        // --- GROUP CHAT LOGIC ---
+        document.getElementById('chatForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = document.getElementById('chatInput');
+            const msg = input.value.trim();
+            if(!msg) return;
+
+            db.collection('users').doc(loggedInUserId).get().then(userDoc => {
+                const avatar = userDoc.data().photoUrl || "https://cdn-icons-png.flaticon.com/512/149/149071.png";
+                db.collection('chats').add({
+                    senderId: loggedInUserId,
+                    senderName: loggedInUserName,
+                    message: msg,
+                    avatar: avatar,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                input.value = '';
+            });
+        });
+
+        function listenToChat() {
+            db.collection('chats').orderBy('createdAt', 'asc').limitToLast(40)
+                .onSnapshot(snapshot => {
+                    const container = document.getElementById('chatMessagesContainer');
+                    container.innerHTML = '';
+                    snapshot.forEach(doc => {
+                        const data = doc.data();
+                        const isMe = data.senderId === loggedInUserId;
+                        container.innerHTML += `
+                            <div class="flex gap-2 items-start ${isMe ? 'flex-row-reverse' : ''}">
+                                <img src="${data.avatar}" class="w-7 h-7 rounded-full object-cover border">
+                                <div class="max-w-[75%] p-2.5 rounded-xl ${isMe ? 'bg-blue-900 text-white rounded-tr-none' : 'bg-white border text-gray-800 rounded-tl-none'}">
+                                    <p class="font-black text-[9px] block ${isMe ? 'text-blue-200' : 'text-blue-950'}">${data.senderName}</p>
+                                    <p class="mt-0.5 leading-relaxed break-words">${data.message}</p>
+                                </div>
+                            </div>`;
+                    });
+                    container.scrollTop = container.scrollHeight;
+                });
+        }
+
+        // --- UTENDAJI WA KATIBU & MHAZINI ---
+        function saveMeetingLink() {
+            const link = document.getElementById('meetingLink').value;
+            if(!link) return alert("Weka Link!");
+            db.collection('meetings').doc('current_meeting').set({ url: link }).then(() => alert("Link ya kikao cha video imehifadhiwa!"));
+        }
+        function saveMinutes() {
+            const min = document.getElementById('meetingMinutes').value;
+            if(!min) return alert("Weka muhtasari!");
+            db.collection('minutes').add({ content: min, createdAt: firebase.firestore.FieldValue.serverTimestamp() }).then(() => {
+                alert("Muhtasari umesajiliwa!");
+                document.getElementById('meetingMinutes').value = '';
+            });
+        }
+        function submitPaymentReceipt() {
+            const amount = document.getElementById('paymentAmount').value;
+            const ref = document.getElementById('paymentRef').value.trim();
+            if(!amount || !ref) return alert("Ingiza kiasi na namba ya muamala!");
+            
+            db.collection('payments').add({
+                userId: loggedInUserId,
+                senderName: loggedInUserName,
+                amount: parseInt(amount),
+                referenceNumber: ref,
+                status: 'pending',
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            }).then(() => {
+                alert("Ushahidi wa muamala umetumwa kwa Mhazini!");
+                document.getElementById('paymentAmount').value = '';
+                document.getElementById('paymentRef').value = '';
+            });
+        }
+        function loadPendingPaymentsForTreasurer() {
+            // Leta miamala yote iliyoidhinishwa kupiga hesabu ya mfuko mkuu
+            db.collection('payments').where('status', '==', 'approved').onSnapshot(snapshot => {
+                let total = 0;
+                snapshot.forEach(doc => { total += doc.data().amount || 0; });
+                document.getElementById('treasurerTotalCash').textContent = total.toLocaleString();
+            });
+
+            // Leta miamala inayosubiri kuidhinishwa
+            db.collection('payments').where('status', '==', 'pending').onSnapshot(snapshot => {
+                const list = document.getElementById('pendingPaymentsList');
+                list.innerHTML = snapshot.empty ? '<p class="text-xs text-gray-400">Hakuna miamala mipya inayosubiri.</p>' : '';
+                snapshot.forEach(doc => {
+                    const d = doc.data();
+                    list.innerHTML += `
+                        <div class="p-3 bg-yellow-50 border rounded-xl flex justify-between items-center text-xs">
+                            <div>
+                                <p class="font-bold text-gray-900">${d.senderName}</p>
+                                <p class="text-emerald-700 font-bold">TSH ${d.amount}</p>
+                                <p class="text-gray-500 text-[10px]">Ref: ${d.referenceNumber}</p>
+                            </div>
+                            <button onclick="approvePayment('${doc.id}')" class="bg-green-700 text-white px-3 py-1 rounded-lg font-bold hover:bg-green-800">Thibitisha</button>
+                        </div>`;
+                });
+            });
+        }
+        function approvePayment(id) {
+            db.collection('payments').doc(id).update({ status: 'approved' }).then(() => alert("Muamala umeidhinishwa na kuongezwa kwenye mfuko!"));
+        }
+        function clearAllPayments() {
+            if(confirm("Je, una uhakika unataka kusafisha database ya miamala?")) {
+                db.collection('payments').get().then(snapshot => {
+                    snapshot.forEach(doc => doc.ref.delete());
+                    alert("Database ya fedha imesafishwa!");
+                });
+            }
+        }
+
+        // --- PIN CHANGE ---
+        async function triggerPinChange() {
+            const pin = document.getElementById('newSystemPin').value.trim();
+            if(!pin) return alert("Weka PIN mpya!");
+            if(loggedInUserRole === 'mwanachama') {
+                await db.collection('users').doc(loggedInUserId).update({ user_pin: pin });
+            } else {
+                await db.collection('system_pins').doc(loggedInUserRole).set({ pin_value: pin }, { merge: true });
+            }
+            alert("PIN imesasishwa vizuri!");
+            document.getElementById('newSystemPin').value = '';
+        }
+
+        // --- LOGOUT ---
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            auth.signOut().then(() => { location.reload(); });
+        });
+    </script>
+</body>
+</html>
